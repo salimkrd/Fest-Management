@@ -1231,7 +1231,10 @@ export function FestProvider({ children }: { children: React.ReactNode }) {
               classRange: dt.classRange || '',
               enrolledCount: dt.enrolledCount || 0,
               competitionsCount: dt.competitionsCount || 0,
-              status: dt.status || 'ACTIVE'
+              status: dt.status || 'ACTIVE',
+              participantEligibility: dt.participantEligibility === 'OPEN_TO_ALL'
+                ? 'OPEN_TO_ALL'
+                : 'CATEGORY_ONLY'
             };
           });
           setCategories(liveCategories);
@@ -1623,7 +1626,9 @@ export function FestProvider({ children }: { children: React.ReactNode }) {
                   photoUrl: dt.photoUrl || '',
                   registeredEventIds: Array.isArray(dt.registeredEventIds) ? dt.registeredEventIds.filter((eventId: unknown): eventId is string => typeof eventId === 'string') : [],
                   idStatus: dt.idStatus || 'GENERATED',
-                  remarks: dt.remarks
+                  remarks: typeof dt.remarks === 'string'
+                    ? dt.remarks
+                    : (typeof dt.participantRemarks === 'string' ? dt.participantRemarks : undefined)
                 };
               });
               setParticipants(liveParts);

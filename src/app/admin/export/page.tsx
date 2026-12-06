@@ -13,13 +13,19 @@ import {
 import Link from 'next/link';
 import { jsPDF } from 'jspdf';
 import { ExportService } from '@/services/exportService';
+import { FestivalSetupExportService } from '@/services/festivalSetupExportService';
 import { DataBackupMigrationModal } from '@/components/domain/DataBackupMigrationModal';
 import { buildParticipantAchievements, selectParticipantAchievementResults } from '@/domain/participantAchievements';
 
 type ExportNotice = { tone: 'success' | 'error'; message: string };
 
 export default function ExportManagementPage() {
-  const { results, theme, categories, resultsSyncState, participants, participantsSyncState, registrations, registrationsSyncState } = useFest();
+  const {
+    results, theme, categories, categoriesSyncState,
+    teams, teamsSyncState, competitions, competitionsSyncState,
+    resultsSyncState, participants, participantsSyncState,
+    registrations, registrationsSyncState
+  } = useFest();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [activeTab, setActiveTab] = useState<'WINNERS' | 'SCORE_REGISTER' | 'PARTICIPANT_AWARDS'>('WINNERS');
@@ -30,6 +36,7 @@ export default function ExportManagementPage() {
   const [migrationModalOpen, setMigrationModalOpen] = useState(false);
   const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [isExportingSetupExcel, setIsExportingSetupExcel] = useState(false);
   const [isDownloadingParticipantPDF, setIsDownloadingParticipantPDF] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const selectionInitialized = useRef(false);
@@ -124,6 +131,11 @@ export default function ExportManagementPage() {
     filteredResults.every(result => selectedIdSet.has(result.id));
   const syncIsReady = resultsSyncState === 'ready';
   const canExport = syncIsReady && selectedResults.length > 0;
+  const setupDataSyncStates = [
+    categoriesSyncState, teamsSyncState, competitionsSyncState, participantsSyncState
+  ];
+  const setupDataSyncReady = setupDataSyncStates.every(state => state === 'ready');
+  const setupDataSyncFailed = setupDataSyncStates.some(state => state === 'error' || state === 'idle');
   const safeFestivalName = (theme.festivalName || 'Festival').trim().replace(/\s+/g, '_') || 'Festival';
 
   const notifyExport = (message: string, tone: ExportNotice['tone'] = 'success') => {
@@ -180,6 +192,34 @@ export default function ExportManagementPage() {
       setIsExportingExcel(false);
     }
   };
+  const handleExportFestivalSetup = async () => {
+    if (!setupDataSyncReady) {
+      notifyExport(
+        setupDataSyncFailed
+          ? 'Festival setup data is unavailable because one or more data feeds failed or are not accessible.'
+          : 'Wait until Categories, Teams, Competitions and Participants finish synchronizing before exporting.',
+        'error'
+      );
+      return;
+    }
+    if (isExportingSetupExcel) return;
+
+    try {
+      setIsExportingSetupExcel(true);
+      const filename = await FestivalSetupExportService.downloadXLSX(
+        { categories, teams, competitions, participants },
+        theme.festivalName || 'Festival'
+      );
+      notifyExport(
+        `${filename} downloaded. Included ${categories.length} categories, ${teams.length} teams, ${competitions.length} competitions and ${participants.length} participants.`
+      );
+    } catch (error) {
+      notifyExport('Festival setup Excel export failed: ' + (error instanceof Error ? error.message : String(error)), 'error');
+    } finally {
+      setIsExportingSetupExcel(false);
+    }
+  };
+
   const handleDownloadWinnersPDF = () => {
     if (!ensureExportReady()) return;
     try {
@@ -421,6 +461,61 @@ export default function ExportManagementPage() {
             </Button>
           </div>
         </header>
+
+        <section className="rounded-xl border border-[#E1E7EF] bg-white p-4 shadow-sm shadow-slate-900/[0.02] sm:p-5">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
+                <FileSpreadsheet className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-[#111827]">Festival Setup Data</h2>
+                  <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">Import template format</span>
+                </div>
+                <p className="mt-1 max-w-3xl text-xs leading-5 text-[#64748B]">
+                  Export the current festival's Categories, Teams, Competitions and Participants using the same five-sheet structure and column order as the setup import template.
+                </p>
+                <p className={'mt-1 text-[11px] font-semibold ' + (setupDataSyncReady ? 'text-emerald-700' : setupDataSyncFailed ? 'text-red-700' : 'text-amber-700')}>
+                  {setupDataSyncReady
+                    ? 'All four data feeds are synchronized. The workbook is ready to export.'
+                    : setupDataSyncFailed
+                      ? 'One or more data feeds are unavailable. Refresh synchronization before exporting.'
+                      : 'Waiting for the first synchronized snapshot from all four data feeds…'}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<FileSpreadsheet className="h-4 w-4 text-emerald-600" />}
+              onClick={handleExportFestivalSetup}
+              isLoading={isExportingSetupExcel}
+              disabled={!setupDataSyncReady || isExportingSetupExcel}
+              className="w-full shrink-0 sm:w-auto"
+            >
+              Export Setup Excel
+            </Button>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: 'Categories', count: categories.length },
+              { label: 'Teams', count: teams.length },
+              { label: 'Competitions', count: competitions.length },
+              { label: 'Participants', count: participants.length }
+            ].map(item => (
+              <div key={item.label} className="rounded-lg border border-[#E8EDF3] bg-[#FAFBFD] px-3 py-2.5">
+                <span className="block text-[10px] font-semibold text-[#64748B]">{item.label}</span>
+                <span className="mt-1 block text-lg font-bold tabular-nums text-[#111827]">{item.count}</span>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-3 text-[10px] leading-4 text-[#94A3B8]">
+            This setup workbook follows the provided import template. It does not replace the full JSON backup and does not include registrations, results, judge marks or schedules.
+          </p>
+        </section>
 
         <section
           className={
