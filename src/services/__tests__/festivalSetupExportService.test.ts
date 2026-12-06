@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { Category, Competition, Participant, Team } from '@/types/fest';
 import { FestivalSetupExportService } from '../festivalSetupExportService';
 
+const getRowValues = (workbook: ExcelJS.Workbook, sheetName: string, rowNumber: number, columnCount: number) =>
+  Array.from({ length: columnCount }, (_, index) =>
+    workbook.getWorksheet(sheetName)!.getRow(rowNumber).getCell(index + 1).value
+  );
+
 const categories: Category[] = [
   {
     id: 'cat-jr',
@@ -99,17 +104,17 @@ describe('FestivalSetupExportService', () => {
     expect(workbook.worksheets.map(sheet => sheet.name)).toEqual([
       'Categories', 'Teams', 'Competitions', 'Participants', 'Instructions'
     ]);
-    expect(workbook.getWorksheet('Categories')?.getRow(1).values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Categories', 1, 7)).toEqual([
       'Code', 'Name', 'Age Range', 'Class Range', 'Eligibility', 'Participant Eligibility', 'Status'
     ]);
-    expect(workbook.getWorksheet('Teams')?.getRow(1).values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Teams', 1, 5)).toEqual([
       'Code', 'Name', 'Color', 'Zone', 'Status'
     ]);
-    expect(workbook.getWorksheet('Competitions')?.getRow(1).values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Competitions', 1, 10)).toEqual([
       'Code', 'Name', 'Category Code', 'Category Name', 'Type', 'Performance Mode',
       'Group Size', 'Duration Minutes', 'Max Entries Per Team', 'Criteria'
     ]);
-    expect(workbook.getWorksheet('Participants')?.getRow(1).values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Participants', 1, 11)).toEqual([
       'Name', 'Team Code', 'Team Name', 'Category Code', 'Category Name', 'Class / Grade',
       'DOB (YYYY-MM-DD)', 'Place', 'Phone', 'Email', 'Remarks'
     ]);
@@ -121,24 +126,24 @@ describe('FestivalSetupExportService', () => {
     });
 
     const categoryRow = workbook.getWorksheet('Categories')!.getRow(2);
-    expect(categoryRow.values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Categories', 2, 7)).toEqual([
       'CAT-JR', 'Junior', '11-14 yrs', 'Class 5-7', 'Upper Primary Students',
       'OPEN_TO_ALL', 'ACTIVE'
     ]);
 
     const teamRow = workbook.getWorksheet('Teams')!.getRow(2);
-    expect(teamRow.values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Teams', 2, 5)).toEqual([
       'ABH', 'Abhinaya House', '#2563EB', 'North Wing', 'ACTIVE'
     ]);
 
     const competitionRow = workbook.getWorksheet('Competitions')!.getRow(2);
-    expect(competitionRow.values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Competitions', 2, 10)).toEqual([
       'CMP-01', 'Group Song', 'CAT-JR', 'Junior', 'GROUP', 'STAGE', 5, 90, 1,
       'Melody & Rhythm:40; Harmony:35'
     ]);
 
     const participantRow = workbook.getWorksheet('Participants')!.getRow(2);
-    expect(participantRow.values.slice(1)).toEqual([
+    expect(getRowValues(workbook, 'Participants', 2, 11)).toEqual([
       'Amina Fathima', 'ABH', 'Abhinaya House', 'CAT-JR', 'Junior', 'Class 6',
       '2014-05-12', 'Kozhikode', '9876543210', 'amina@example.com', 'Transport required'
     ]);
